@@ -1,0 +1,462 @@
+{
+  "properties": {
+    "activities": [
+      {
+        "type": "Lookup",
+        "typeProperties": {
+          "source": {
+            "type": "AzureSqlSource",
+            "partitionOption": "None",
+            "queryTimeout": "02:00:00"
+          },
+          "datasetSettings": {
+            "type": "AzureSqlTable",
+            "typeProperties": {
+              "schema": "etl",
+              "table": "ETL_METADATA",
+              "database": "Endpoint_Database"
+            },
+            "schema": [],
+            "externalReferences": {
+              "connection": "6703a95b-e950-4a63-871f-0b0564ef70ea"
+            },
+            "annotations": []
+          },
+          "firstRowOnly": false
+        },
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 3,
+          "retryIntervalInSeconds": 30,
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "LookupMetaData",
+        "dependsOn": []
+      },
+      {
+        "type": "ForEach",
+        "typeProperties": {
+          "isSequential": false,
+          "batchCount": 3,
+          "items": {
+            "value": "@activity('LookupMetaData').output.value",
+            "type": "Expression"
+          },
+          "activities": [
+            {
+              "type": "Copy",
+              "typeProperties": {
+                "source": {
+                  "type": "AzureSqlSource",
+                  "partitionOption": "None",
+                  "queryTimeout": "02:00:00",
+                  "datasetSettings": {
+                    "type": "AzureSqlTable",
+                    "typeProperties": {
+                      "table": {
+                        "value": "@item().SOURCE_TABLE",
+                        "type": "Expression"
+                      },
+                      "database": "Startpoint_Database"
+                    },
+                    "schema": [],
+                    "externalReferences": {
+                      "connection": "a3782df9-4c66-4dd9-b354-f5dd21dad16e"
+                    },
+                    "annotations": []
+                  }
+                },
+                "sink": {
+                  "type": "ParquetSink",
+                  "formatSettings": {
+                    "type": "ParquetWriteSettings",
+                    "enableVertiParquet": true
+                  },
+                  "storeSettings": {
+                    "type": "AzureBlobFSWriteSettings"
+                  },
+                  "datasetSettings": {
+                    "type": "Parquet",
+                    "typeProperties": {
+                      "location": {
+                        "type": "AzureBlobFSLocation",
+                        "fileSystem": "ecommerce",
+                        "folderPath": {
+                          "value": "@concat(item().SOURCE_TABLE, '/in')",
+                          "type": "Expression"
+                        },
+                        "fileName": {
+                          "value": "@concat(     item().SOURCE_TABLE,     '_',     formatDateTime(pipeline().TriggerTime,'yyyyMMdd_HHmmss'),     '.parquet' )",
+                          "type": "Expression"
+                        }
+                      },
+                      "compressionCodec": "snappy"
+                    },
+                    "schema": [],
+                    "externalReferences": {
+                      "connection": "8b5fe881-8365-4189-857f-3e52b7a972aa"
+                    },
+                    "annotations": []
+                  }
+                },
+                "translator": {
+                  "type": "TabularTranslator",
+                  "typeConversion": true,
+                  "typeConversionSettings": {
+                    "allowDataTruncation": true,
+                    "treatBooleanAsNumber": false
+                  }
+                },
+                "enableStaging": false
+              },
+              "policy": {
+                "timeout": "0.12:00:00",
+                "retry": 3,
+                "retryIntervalInSeconds": 30,
+                "secureInput": false,
+                "secureOutput": false
+              },
+              "name": "SOURCE_TO_ADLS",
+              "dependsOn": [
+                {
+                  "activity": "start_time",
+                  "dependencyConditions": [
+                    "Succeeded"
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "TridentNotebook",
+              "typeProperties": {
+                "notebookId": "4f9dd36b-bcd2-84ba-4799-c4dc7be8ceac",
+                "workspaceId": "00000000-0000-0000-0000-000000000000"
+              },
+              "policy": {
+                "timeout": "0.12:00:00",
+                "retry": 3,
+                "retryIntervalInSeconds": 30,
+                "secureInput": false,
+                "secureOutput": false
+              },
+              "name": "Bronze_layer_copy1",
+              "dependsOn": [
+                {
+                  "activity": "SOURCE_TO_ADLS",
+                  "dependencyConditions": [
+                    "Succeeded"
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "TridentNotebook",
+              "typeProperties": {
+                "notebookId": "7e69ec35-51e5-97cc-4024-43f6b4ff9d31",
+                "workspaceId": "00000000-0000-0000-0000-000000000000"
+              },
+              "policy": {
+                "timeout": "0.12:00:00",
+                "retry": 3,
+                "retryIntervalInSeconds": 30,
+                "secureInput": false,
+                "secureOutput": false
+              },
+              "name": "silver_layer_copy1",
+              "dependsOn": [
+                {
+                  "activity": "Bronze_layer_copy1",
+                  "dependencyConditions": [
+                    "Succeeded"
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "SetVariable",
+              "typeProperties": {
+                "variableName": "starttime",
+                "value": {
+                  "value": "@utcNow()",
+                  "type": "Expression"
+                }
+              },
+              "policy": {
+                "secureInput": false,
+                "secureOutput": false
+              },
+              "name": "start_time",
+              "dependsOn": []
+            },
+            {
+              "type": "SetVariable",
+              "typeProperties": {
+                "variableName": "endtime",
+                "value": {
+                  "value": "@utcNow()",
+                  "type": "Expression"
+                }
+              },
+              "policy": {
+                "secureInput": false,
+                "secureOutput": false
+              },
+              "name": "end_time",
+              "dependsOn": [
+                {
+                  "activity": "silver_layer_copy1",
+                  "dependencyConditions": [
+                    "Succeeded"
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "Script",
+              "typeProperties": {
+                "database": "Endpoint_Database",
+                "scripts": [
+                  {
+                    "text": {
+                      "value": "INSERT INTO etl.ETL_PROCESS_LOG\r\n(\r\n    PIPELINE_NAME,\r\n    PIPELINE_RUN_ID,\r\n    TABLE_NAME,\r\n    START_TIME,\r\n    END_TIME,\r\n    ROWS_READ,\r\n    ROWS_WRITTEN,\r\n    STATUS,\r\n    ERROR_MESSAGE\r\n)\r\nVALUES\r\n(\r\n    '@{pipeline().Pipeline}',\r\n    '@{pipeline().RunId}',\r\n    '@{item().SOURCE_TABLE}',\r\n    '@{variables('starttime')}',\r\n    '@{variables('endtime')}',\r\n    @{activity('SOURCE_TO_ADLS').output.rowsRead},\r\n    @{activity('SOURCE_TO_ADLS').output.rowsCopied},\r\n    'SUCCESS',\r\n    NULL\r\n);",
+                      "type": "Expression"
+                    },
+                    "type": "Query"
+                  }
+                ],
+                "scriptBlockExecutionTimeout": "02:00:00"
+              },
+              "externalReferences": {
+                "connection": "6703a95b-e950-4a63-871f-0b0564ef70ea"
+              },
+              "policy": {
+                "timeout": "0.12:00:00",
+                "retry": 0,
+                "retryIntervalInSeconds": 30,
+                "secureInput": false,
+                "secureOutput": false
+              },
+              "name": "Script1",
+              "dependsOn": [
+                {
+                  "activity": "end_time",
+                  "dependencyConditions": [
+                    "Succeeded"
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "Script",
+              "typeProperties": {
+                "database": "Endpoint_Database",
+                "scripts": [
+                  {
+                    "text": {
+                      "value": "INSERT INTO etl.ETL_PROCESS_LOG\n(\n    PIPELINE_NAME,\n    PIPELINE_RUN_ID,\n    TABLE_NAME,\n    ACTIVITY_NAME,\n    START_TIME,\n    END_TIME,\n    ROWS_READ,\n    ROWS_WRITTEN,\n    STATUS,\n    ERROR_MESSAGE\n)\nVALUES\n(\n    '@{pipeline().Pipeline}',\n    '@{pipeline().RunId}',\n    '@{item().SOURCE_TABLE}',\n    'SOURCE_TO_ADLS',\n    '@{variables('starttime')}',\n    '@{variables('endtime')}',\n    0,\n    0,\n    'FAILED',\n    '@{activity('silver_layer_copy1').error.message}'\n);",
+                      "type": "Expression"
+                    },
+                    "type": "Query"
+                  }
+                ],
+                "scriptBlockExecutionTimeout": "02:00:00"
+              },
+              "externalReferences": {
+                "connection": "6703a95b-e950-4a63-871f-0b0564ef70ea"
+              },
+              "policy": {
+                "timeout": "0.12:00:00",
+                "retry": 0,
+                "retryIntervalInSeconds": 30,
+                "secureInput": false,
+                "secureOutput": false
+              },
+              "name": "Script1_copy1",
+              "dependsOn": [
+                {
+                  "activity": "silver_layer_copy1",
+                  "dependencyConditions": [
+                    "Failed"
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "Script",
+              "typeProperties": {
+                "database": "Endpoint_Database",
+                "scripts": [
+                  {
+                    "text": {
+                      "value": "INSERT INTO etl.ETL_PROCESS_LOG\n(\n    PIPELINE_NAME,\n    PIPELINE_RUN_ID,\n    TABLE_NAME,\n    ACTIVITY_NAME,\n    START_TIME,\n    END_TIME,\n    ROWS_READ,\n    ROWS_WRITTEN,\n    STATUS,\n    ERROR_MESSAGE\n)\nVALUES\n(\n    '@{pipeline().Pipeline}',\n    '@{pipeline().RunId}',\n    '@{item().SOURCE_TABLE}',\n    'SOURCE_TO_ADLS',\n    '@{variables('starttime')}',\n    '@{variables('endtime')}',\n    0,\n    0,\n    'FAILED',\n    '@{activity('Bronze_layer_copy1').error.message}'\n);",
+                      "type": "Expression"
+                    },
+                    "type": "Query"
+                  }
+                ],
+                "scriptBlockExecutionTimeout": "02:00:00"
+              },
+              "externalReferences": {
+                "connection": "6703a95b-e950-4a63-871f-0b0564ef70ea"
+              },
+              "policy": {
+                "timeout": "0.12:00:00",
+                "retry": 0,
+                "retryIntervalInSeconds": 30,
+                "secureInput": false,
+                "secureOutput": false
+              },
+              "name": "Script1_copy1_copy1",
+              "dependsOn": [
+                {
+                  "activity": "Bronze_layer_copy1",
+                  "dependencyConditions": [
+                    "Failed"
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "Delete",
+              "typeProperties": {
+                "enableLogging": false,
+                "datasetSettings": {
+                  "type": "Binary",
+                  "typeProperties": {
+                    "location": {
+                      "type": "AzureBlobFSLocation",
+                      "fileSystem": "ecommerce",
+                      "folderPath": {
+                        "value": "@concat(item().SOURCE_TABLE, '/in')",
+                        "type": "Expression"
+                      },
+                      "fileName": {
+                        "value": "@concat(     item().SOURCE_TABLE,     '_',     formatDateTime(pipeline().TriggerTime,'yyyyMMdd_HHmmss'),     '.parquet' )",
+                        "type": "Expression"
+                      }
+                    }
+                  },
+                  "externalReferences": {
+                    "connection": "31fd10e5-855a-4b95-a569-9e340f0e7b99"
+                  },
+                  "annotations": []
+                },
+                "storeSettings": {
+                  "type": "AzureBlobFSReadSettings",
+                  "recursive": true,
+                  "enablePartitionDiscovery": false
+                }
+              },
+              "policy": {
+                "timeout": "0.12:00:00",
+                "retry": 0,
+                "retryIntervalInSeconds": 30,
+                "secureInput": false,
+                "secureOutput": false
+              },
+              "name": "Delete data1",
+              "dependsOn": [
+                {
+                  "activity": "Script1",
+                  "dependencyConditions": [
+                    "Succeeded"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "name": "ForEach1",
+        "dependsOn": [
+          {
+            "activity": "LookupMetaData",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "TridentNotebook",
+        "typeProperties": {
+          "notebookId": "40155ff8-8309-8ecb-4518-9f82a799bdc9",
+          "workspaceId": "00000000-0000-0000-0000-000000000000"
+        },
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 3,
+          "retryIntervalInSeconds": 30,
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "Gold dimensions_copy1",
+        "dependsOn": [
+          {
+            "activity": "ForEach1",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "TridentNotebook",
+        "typeProperties": {
+          "notebookId": "163f08b6-2561-8ccb-490f-6f26a9edf2c0",
+          "workspaceId": "00000000-0000-0000-0000-000000000000"
+        },
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 3,
+          "retryIntervalInSeconds": 30,
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "Gold fact",
+        "dependsOn": [
+          {
+            "activity": "Gold dimensions_copy1",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "TridentNotebook",
+        "typeProperties": {
+          "notebookId": "587c5140-0e38-91ce-4abb-f4c26e6e9a32",
+          "workspaceId": "00000000-0000-0000-0000-000000000000"
+        },
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 3,
+          "retryIntervalInSeconds": 30,
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "data_quality_check",
+        "dependsOn": [
+          {
+            "activity": "Gold fact",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ]
+      }
+    ],
+    "variables": {
+      "no": {
+        "type": "String"
+      },
+      "starttime": {
+        "type": "String"
+      },
+      "endtime": {
+        "type": "String"
+      }
+    }
+  }
+}

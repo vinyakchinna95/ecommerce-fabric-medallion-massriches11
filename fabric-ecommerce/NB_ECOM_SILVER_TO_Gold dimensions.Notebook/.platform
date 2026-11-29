@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Notebook",
+    "displayName": "NB_ECOM_SILVER_TO_Gold dimensions"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "40155ff8-8309-8ecb-4518-9f82a799bdc9"
+  }
+}

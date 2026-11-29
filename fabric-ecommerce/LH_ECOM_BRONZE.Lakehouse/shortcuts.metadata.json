@@ -1,0 +1,14 @@
+[
+  {
+    "name": "ecommerce",
+    "path": "/Files",
+    "target": {
+      "type": "AdlsGen2",
+      "adlsGen2": {
+        "connectionId": "31fd10e5-855a-4b95-a569-9e340f0e7b99",
+        "location": "https://stecommercestgdev01.dfs.core.windows.net",
+        "subpath": "/ecommerce"
+      }
+    }
+  }
+]

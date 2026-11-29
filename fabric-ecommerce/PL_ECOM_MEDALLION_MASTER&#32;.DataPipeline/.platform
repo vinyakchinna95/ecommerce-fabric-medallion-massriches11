@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "DataPipeline",
+    "displayName": "PL_ECOM_MEDALLION_MASTER "
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "4d70582c-86e9-acd0-4ae4-75e999ff1961"
+  }
+}
